@@ -419,7 +419,7 @@ async def store_upload(lid: int, kind: str, file):
         except Exception:
             path.unlink(missing_ok=True)
             return None, "Invalid recording or longer than 3 hours."
-    if ext == ".pptx":  # store a PDF version, so everything that reads slides works unchanged
+    if ext == ".pptx":  
         from analysis.importer import pptx_to_pdf
         pdf_name = uuid.uuid4().hex + ".pdf"
         try:
@@ -698,7 +698,7 @@ def lecture_sentences(lid: int):
     if slides:
         text = slides["extracted_text"]
         if not text:
-            import fitz  # pymupdf, already used by the slide analysis
+            import fitz  
             with fitz.open(str(upload_folder / slides["stored_name"])) as doc:
                 text = "\n".join(page.get_text() for page in doc)
             with connect() as db:  # cache so the PDF is only read once
@@ -820,8 +820,6 @@ async def live_gaps(request: Request, lid: int):
 
 
 # Build quiz material from everything the lecture has.
-# Missed points (if Missing Notes was run) go first, then the rest of the slides by importance.
-# No slides? Fall back to the lecture text, then the student's own notes.
 MAX_GENERATED_CARDS = 30
 
 def collect_quiz_points(lid: int):
@@ -894,7 +892,6 @@ async def generate_cards(request: Request, lid: int):
 
     added = 0
     with connect() as db:
-        # replace this lecture's auto-made cards so regenerating fixes old bad ones; hand-written cards stay
         db.execute("DELETE FROM study_cards WHERE lecture_id=? AND source IN ('generated','ai')", (lid,))
         existing = {row["question"].lower() for row in db.execute(
             "SELECT question FROM study_cards WHERE course_id=?", (lec["course_id"],))}
@@ -911,7 +908,7 @@ async def generate_cards(request: Request, lid: int):
                            else "Those cards are already in your quiz.") + note)
     return redirect_to_quiz(request, lec["course_id"], lid)
 
-# Quiz page. The page itself is just the shell; the questions come from /quiz/data
+# Quiz page
 @app.get("/courses/{cid}/quiz", name="quiz")
 def quiz(request: Request, cid: int, lid: int = 0):
     login_check = check_login(request)
@@ -925,7 +922,7 @@ def quiz(request: Request, cid: int, lid: int = 0):
                            (cid, lid, lid)).fetchone()[0]
     return show_page(request, "quiz", course=c, lectures=lectures, selected_lecture=lid, total_cards=total)
 
-# A round of multiple-choice questions, weakest cards first
+# quiz
 @app.get("/courses/{cid}/quiz/data", name="quiz_data")
 def quiz_data(request: Request, cid: int, lid: int = 0, n: int = 10):
     if not get_logged_in_user(request):
@@ -947,7 +944,7 @@ def quiz_data(request: Request, cid: int, lid: int = 0, n: int = 10):
     rng.shuffle(questions)
     return {"questions": questions}
 
-# Save one answer (called by the quiz page as you go)
+# Save one answer 
 @app.post("/courses/{cid}/quiz/{card_id}/answer", name="answer_card")
 async def answer_card(request: Request, cid: int, card_id: int):
     if not get_logged_in_user(request):
@@ -1524,7 +1521,43 @@ async def course_ai_run(request: Request):
         raise HTTPException(401)
     form = await get_form_data(request)
     tool = form.get('mode', 'chat')
-    # Coding and math do not need course notes.
+    from analysis.learning import chat, summary, coding
+    if tool in ('chat', 'summary', 'coding'):
+        question = str(form.get('question', '')).strip()[:12000]
+        scope = str(form.get('scope', 'hybrid'))
+        style = str(form.get('summary_style', 'short'))
+        action = str(form.get('coding_action', 'complete'))
+        if scope not in ('notes', 'general', 'hybrid') or style not in ('short', 'detailed', 'exam') or action not in ('complete', 'debug', 'explain', 'hint', 'tests'):
+            raise HTTPException(400, 'Invalid AI option')
+        sources = []
+        if tool == 'summary' or (tool == 'chat' and scope != 'general'):
+            try:
+                cid = int(form.get('course_id', '0'))
+            except ValueError:
+                raise HTTPException(400, 'Choose a class')
+            get_user_course(request, cid)
+            from analysis.rag import collect
+            sources = await run_in_threadpool(collect, request.session['uid'], cid)
+        if tool == 'chat' and not question:
+            raise HTTPException(400, 'Enter a question')
+        code = str(form.get('code', '')).strip()[:20000]
+        if tool == 'coding' and not (code or question):
+            raise HTTPException(400, 'Enter code or a programming question')
+        if tool == 'summary' and not sources:
+            raise HTTPException(400, 'Add course material first')
+        try:
+            if tool == 'chat':
+                return await run_in_threadpool(chat, sources, question, scope)
+            if tool == 'summary':
+                count = min(20, len(sources))
+                selected = [sources[i * len(sources)//count] for i in range(count)]
+                answer, model = await run_in_threadpool(summary, selected, style)
+                return {'answer': answer, 'mode': model, 'sources': selected, 'sections': [{'label': 'Summary of sampled course excerpts', 'text': answer}]}
+            answer, model = await run_in_threadpool(coding, code, str(form.get('language', 'Python'))[:40], action, question)
+            return {'answer': answer, 'mode': model, 'sources': [], 'sections': [{'label': 'General LLM · code not executed', 'text': answer}]}
+        except Exception:
+            logging.exception('Learning assistant failed')
+            raise HTTPException(502, 'Model request failed. Check configuration and try again.')
     if tool in ('coding', 'math'):
         question = str(form.get('question', '')).strip()[:12000]
         if not question:
@@ -1536,19 +1569,56 @@ async def course_ai_run(request: Request):
             logging.exception('Assistant generation failed')
             raise HTTPException(502, 'Model request failed. Check configuration and try again.')
         return {'answer': answer, 'mode': mode, 'sources': []}
-    if tool not in ('chat', 'guide', 'flashcards', 'quiz'):
+    if tool not in ('chat', 'guide', 'flashcards', 'quiz', 'assignment'):
         raise HTTPException(400, 'Unknown tool')
     try:
         cid = int(form.get('course_id', '0'))
     except ValueError:
         raise HTTPException(400, 'Choose a class')
     get_user_course(request, cid)
-    question = str(form.get('question','')).strip()[:2000]
+    question = str(form.get('question','')).strip()[:12000 if tool == 'assignment' else 2000]
     guide = tool in ('guide', 'flashcards', 'quiz')
-    if not guide and not question:
+    if not guide and tool != 'assignment' and not question:
         raise HTTPException(400, 'Enter a question')
     from analysis.rag import collect, retrieve, generate
     sources = await run_in_threadpool(collect, request.session['uid'], cid)
+    if guide and not (tool == 'guide' and form.get('note_id') == 'all'):
+        try:
+            note_id = int(form.get('note_id') or 0)
+        except ValueError:
+            raise HTTPException(400, 'Choose a lesson')
+        with connect() as db:
+            note = db.execute('SELECT id FROM notebook_notes WHERE id=? AND user_id=? AND course_id=?', (note_id, request.session['uid'], cid)).fetchone()
+        if not note:
+            raise HTTPException(400, 'Choose a lesson in this course')
+        sources = [source for source in sources if source.get('url') == f'/studio/notebook?note_id={note_id}']
+    if tool == 'assignment':
+        from analysis.learning import assignment_analysis, assignment_text
+        draft = str(form.get('assignment_draft', '')).strip()[:20000]
+        for field in ('assignment_file', 'draft_file'):
+            file = form.get(field)
+            if isinstance(file, UploadFile) and file.filename:
+                try:
+                    text = await run_in_threadpool(assignment_text, file.filename, await file.read(10*1024*1024+1))
+                except Exception as e:
+                    raise HTTPException(400, str(e))
+                if field == 'assignment_file':
+                    question += '\n' + text
+                else:
+                    draft += '\n' + text
+        if not question.strip():
+            raise HTTPException(400, 'Paste or upload assignment instructions')
+        if len(question)+len(draft)>100000:
+            raise HTTPException(400, 'Assignment text is too long. Use a shorter document.')
+        try:
+            selected = sources
+            if sum(len(x['text']) for x in sources)>60000:
+                selected = await run_in_threadpool(retrieve, sources, question + '\n' + draft, 30)
+            answer, model = await run_in_threadpool(assignment_analysis, selected, question, draft)
+            return {'answer': answer, 'mode': model, 'sources': [], 'has_draft': bool(draft.strip())}
+        except Exception:
+            logging.exception('Assignment analysis failed')
+            raise HTTPException(502, 'Model request failed. Check configuration and try again.')
     if guide:
         # Spread the sample across the course rather than taking only the first note.
         count = min(10, len(sources))
@@ -1562,7 +1632,12 @@ async def course_ai_run(request: Request):
     try:
         if tool in ('flashcards', 'quiz'):
             from analysis.rag import make_practice
-            items = await run_in_threadpool(make_practice, selected, tool)
+            import json
+            previous = json.loads(str(form.get('previous_questions', '[]'))[:60000])
+            if not isinstance(previous, list):
+                previous = []
+            previous = [x[:500] for x in previous[-100:] if isinstance(x, str)]
+            items = await run_in_threadpool(make_practice, selected, tool, previous)
             return {'items': items, 'answer': '', 'mode': 'AI practice', 'sources': []}
         answer, mode = await run_in_threadpool(generate, selected, question if not guide else 'Create a study guide from these sampled course excerpts.', guide)
     except Exception:

@@ -28,3 +28,18 @@
 .ca-feedback{display:block;margin-top:18px;color:#17365d}
 #courseAiForm[data-tool="quiz"] .ca-secondary,#courseAiForm[data-tool="flashcards"] .ca-secondary{float:none;margin:12px 8px 0 0}
 #courseAiForm .ca-finish{text-align:center;padding:30px;background:#eff6ff;border-radius:12px}
+
+#codingWorkspace{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}#codingLeft,#codingRight{min-width:0;display:grid;gap:12px}#codingWorkspace textarea{min-height:320px}#codingOutputSlot{min-height:320px;border:1px solid #cbd5e1;border-radius:10px;padding:12px;overflow:auto}#codingOutputSlot .ca-question{display:none}@media(max-width:700px){#codingWorkspace{grid-template-columns:1fr}}
+
+#courseAiForm[data-tool="coding"] #codingPrompt textarea{min-height:90px;background:white;color:#17263b}#courseAiForm[data-tool="coding"] #codingPrompt textarea::placeholder{color:#64748b}#codingWorkspace #codingInputSlot textarea{min-height:320px}#codingRight{padding-top:0}#courseAiForm[data-tool="coding"] #caEmpty{display:none}
+
+#courseAiForm[data-tool="coding"] #codingPrompt textarea,#courseAiForm[data-tool="coding"] #codingInputSlot textarea,#courseAiForm[data-tool="coding"] #codingOutputSlot{background:#142438;color:#e2e8f0;border-color:#33465e}
+#courseAiForm[data-tool="coding"] #codingPrompt textarea::placeholder{color:#a8b8cd}
+#courseAiForm[data-tool="coding"] #codingOutputSlot .ca-answer{background:transparent;color:#e2e8f0;border:0;box-shadow:none;padding:8px}
+#courseAiForm[data-tool="coding"] #codingOutputSlot .ca-answer h3,#courseAiForm[data-tool="coding"] #codingOutputSlot .ca-answer small{color:#cbd5e1;border-color:#33465e}
+#courseAiForm[data-tool="coding"] #codingOutputSlot .ca-answer pre{background:#142438;color:#e2e8f0;border:1px solid #33465e}
+#courseAiForm[data-tool="coding"] #codingOutputSlot .ca-answer a{color:#93c5fd}
+
+#assignmentFiles:not([hidden]){display:grid;gap:16px}.ca-assignment-input{border:1px solid #dbe3ef;border-radius:12px;padding:18px;background:#f8fafc;display:grid;gap:12px}.ca-assignment-input h3{margin:0;color:#17365d;font-size:16px}.ca-assignment-input p{margin:0;color:#64748b;font-size:13px}.ca-assignment-input input[type=file]{width:100%;padding:10px;background:white;border:1px solid #dbe3ef;border-radius:8px}.ca-assignment-section{margin-top:18px;padding:16px 18px;border:1px solid #e5eaf1;border-radius:10px;background:#f8fafc}#courseAiForm[data-tool="assignment"] .ca-assignment-section h3{margin:0 0 12px;font-size:17px}.ca-assignment-section ol,.ca-assignment-section ul{padding-left:24px;margin:8px 0}.ca-assignment-section li{margin:7px 0;line-height:1.6}.ca-assignment-section p{line-height:1.65;margin:8px 0}#courseAiForm[data-tool="assignment"] #courseAiMessages{order:5}
+
+.ca-answer ul,.ca-answer ol{padding-left:24px;margin:10px 0}.ca-answer li{margin:5px 0;line-height:1.65;overflow-wrap:anywhere}.ca-answer p code,.ca-answer li code,.ca-answer h3 code{font-family:monospace;background:#64748b22;padding:2px 4px;border-radius:4px}.ca-answer pre{white-space:pre;overflow-x:auto;overflow-wrap:normal;tab-size:4}.ca-answer pre code{font:inherit;white-space:inherit}.ca-answer hr{border:0;border-top:1px solid #94a3b855;margin:16px 0}
