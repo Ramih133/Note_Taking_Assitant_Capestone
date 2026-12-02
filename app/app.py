@@ -1090,8 +1090,9 @@ async def studio_save_note(request: Request, note_id: int):
             self.parts = []
 
         def handle_starttag(self, t, a):
-            if t in self.allowed:
-                self.parts.append('<' + t + '>')
+            if t in self.allowed:  # attributes are dropped, except the fixed Catch Up marker on bullets
+                keep = ' class="from-lecture"' if t == 'li' and 'from-lecture' in (dict(a).get('class') or '').split() else ''
+                self.parts.append('<' + t + keep + '>')
 
         def handle_endtag(self, t):
             if t in self.allowed and t != 'br':
@@ -1777,12 +1778,14 @@ def note_slides(lid: int):
     with pymupdf.open(str(upload_folder / row["stored_name"])) as doc:
         return [{"slide": i + 1, "text": page.get_text()} for i, page in enumerate(doc)]
 
-def run_organize(note, nid: int, notes_text: str):
+def run_organize(note, nid: int, notes_text: str, in_place: bool = False):
     from analysis.organize import run, to_html
     lid = note_lecture_id(note)
     sections = run(notes_text, note_lines(note, nid), note_slides(lid))
     if not sections:
         return None
+    if in_place:  # the browser swaps it into the open note (and can undo), nothing new is saved here
+        return {"html": to_html(sections), "sections": len(sections)}
     with connect() as db:
         new_id = db.execute("""INSERT INTO notebook_notes(user_id, course_id, title, body, transcript, lecture_id)
                                VALUES (?,?,?,?,?,?)""",
@@ -1801,13 +1804,26 @@ async def note_organize(request: Request, nid: int):
     if not notes_text.strip():
         return JSONResponse({"error": "There are no notes to organize yet."}, status_code=400)
     try:
-        result = await run_in_threadpool(run_organize, note, nid, notes_text)
+        result = await run_in_threadpool(run_organize, note, nid, notes_text, bool(body.get("in_place")))
     except Exception:
         logging.exception("Organize failed for note %s", nid)
         return JSONResponse({"error": "Organizing failed. Check the terminal."}, status_code=500)
     if not result:
         return JSONResponse({"error": "Couldn't find any note lines to organize."}, status_code=400)
     return result
+
+@app.post("/studio/notes/{nid}/place", name="note_place")
+async def note_place(request: Request, nid: int):
+    """Which section of the open note a Catch Up point belongs in (fine-tuned matcher), or -1."""
+    note_request(request, nid)
+    body = await request.json()
+    text = str(body.get("text", ""))[:2000]
+    sections = [[str(x)[:1000] for x in sec][:40] for sec in (body.get("sections") or [])[:60] if sec]
+    if not text.strip() or not sections:
+        return {"index": -1, "score": 0.0}
+    from analysis.organize import best_section
+    return await run_in_threadpool(best_section, text, sections)
+
 
 def note_define(note, nid: int, term: str, mode: str, previous: str):
     from analysis.define import define, split_sentences

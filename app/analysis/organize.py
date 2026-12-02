@@ -197,6 +197,22 @@ def new_topics_from_leftovers(lines, leftover, sim, embed, title_for, topic_text
     return topics, [lines[i] for _, i in other]
 
 
+def best_section(text: str, sections: list[list[str]], embed=None) -> dict:
+    """Catch Up "Add to note": the section (its heading + lines) closest to a missed point.
+    A section scores its best-matching piece; -1 if none reach FIT_MIN, the same bar organize uses."""
+    if embed is None:
+        from analysis import gaps
+        embed = gaps.embed
+    pieces = [p for sec in sections for p in sec]
+    sims = embed(pieces) @ embed([text])[0]
+    scores, k = [], 0
+    for sec in sections:
+        scores.append(float(sims[k:k + len(sec)].max()))
+        k += len(sec)
+    i = int(np.argmax(scores))
+    return {"index": i if scores[i] >= FIT_MIN else -1, "score": round(scores[i], 3)}
+
+
 def to_html(sections: list[dict]) -> str:
     import html
     esc = html.escape

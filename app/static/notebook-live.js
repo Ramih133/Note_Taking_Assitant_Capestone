@@ -128,16 +128,21 @@
   const isGap = w => w.important && (w.score < THRESHOLD || w.names.length > 0);
   const isRecent = w => recording && latestStamp - toSeconds(w.stamp) < GRACE_SECONDS;
 
-  function addToNote(w, btn) {
-    const p = document.createElement('p');
-    p.textContent = w.text;
-    editor.appendChild(p);
-    editor.dispatchEvent(new Event('input', { bubbles: true }));  // triggers autosave + re-check
-    btn.textContent = 'Added ✓';
+  // placed under the right heading by notebook-organize.js
+  async function addToNote(w, btn, seg) {
     btn.disabled = true;
+    btn.textContent = 'Adding…';
+    try {
+      await window.notePlacer.add(w.text, seg);
+      btn.textContent = 'Added ✓';
+    } catch (e) {
+      console.error('Add to note failed', e);
+      btn.disabled = false;
+      btn.textContent = '+ Add to note';
+    }
   }
 
-  function gapItem(w, recent) {
+  function gapItem(w, recent, seg) {
     const div = document.createElement('div');
     div.className = recent ? 'live-gap recent' : 'live-gap';
     div.innerHTML = `<span class="live-stamp">${w.stamp}</span>`;
@@ -152,7 +157,7 @@
     add.type = 'button';
     add.className = 'live-btn';
     add.textContent = '+ Add to note';
-    add.onclick = () => addToNote(w, add);
+    add.onclick = () => addToNote(w, add, seg);
     div.append(document.createElement('br'), add);
     return div;
   }
@@ -199,8 +204,8 @@
       stat.textContent = settled.length ? `${pct}% covered (${covered}/${settled.length})` : 'In progress';
       card.append(head, bar, stat);
 
-      if (missing.length) { label(card, 'Missing'); missing.forEach(w => card.append(gapItem(w, false))); }
-      if (recent.length) { label(card, 'Just said'); recent.forEach(w => card.append(gapItem(w, true))); }
+      if (missing.length) { label(card, 'Missing'); missing.forEach(w => card.append(gapItem(w, false, seg))); }
+      if (recent.length) { label(card, 'Just said'); recent.forEach(w => card.append(gapItem(w, true, seg))); }
       if (seg.notes.length) {
         const det = document.createElement('details');
         det.innerHTML = `<summary class="live-muted">Your notes here (${seg.notes.length})</summary>`;

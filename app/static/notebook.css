@@ -35,3 +35,44 @@
 #defineResults .define-result{margin:10px 0}#defineResults strong{font-size:12px;color:#3e68e5}#defineResults p{color:#30384a;font-size:13px}
 #defineFollowup{display:flex;gap:6px;flex-wrap:wrap}
 #defineSel{font-weight:650}
+
+/* Bigger writing area: library collapses while a note is open, page fills ~75-80% of the screen */
+.shell.focus{grid-template-columns:0 0 minmax(0,1fr)}
+.shell.focus .subjects,.shell.focus .note-list{visibility:hidden;overflow:hidden;padding:0;border:0}
+.shell.animate{transition:grid-template-columns .2s ease}
+.toolgroup #toggleLibrary.on{background:#e8edff;border-color:#d6e0ff;color:#2f50b2}
+.paper-scroll{padding:16px}
+.page{max-width:none;width:min(100%,80vw);min-height:100%;display:flex;flex-direction:column}
+.page #editor{flex:1;min-height:calc(100vh - 300px)}
+@media(min-width:951px){.page{padding:44px 56px}.catch-panel{width:clamp(280px,22vw,360px)}}
+
+/* Side panel: Catch Up on top in its own box, Lecture / Define / Files in a tabbed box below */
+.catch-panel{background:#f3f4f7;gap:10px;padding-bottom:0}
+.catch-header{padding:16px 16px 4px}
+.panel-card{background:#fff;border:1px solid #e2e4eb;border-radius:12px;margin:0 10px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.card-head{padding:14px 16px 0}
+.card-head h3{margin:0;font-size:15px;display:flex;align-items:center;gap:7px}
+.card-head small{color:#8a90a0;font-size:11px}
+.catch-card .panel-body{padding-top:10px}
+.tool-card .tabs{background:#fafbfc}
+.catch-panel .panel-footer{background:#fff;border-top:1px solid #e2e4eb;padding:10px 16px}
+.tool-card .live-scroll{max-height:none}
+.tool-card select,.tool-card input[type=file]{max-width:100%}
+
+/* Page stays at screen height: only the note scrolls, the panel stays put */
+.shell{grid-template-rows:minmax(0,1fr)}
+.desk{min-height:0}
+body{overflow:hidden}
+/* Panel is only as tall as its content (up to the screen); each box scrolls inside itself */
+.catch-panel{align-self:flex-start;max-height:100%}
+.panel-card{flex:0 1 auto}
+.catch-panel .panel-body{flex:0 1 auto}
+
+/* Catch Up additions + "organize under headers?" prompt */
+#editor li.from-lecture::marker{color:#3e68e5}
+#editor .nb-flash{background:#fff3b0;transition:background 1.5s}
+.org-prompt{position:sticky;top:0;z-index:3;max-width:min(100%,80vw);margin:0 auto 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#eef2ff;border:1px solid #d6e0ff;color:#2a3a6b;border-radius:10px;padding:10px 14px;font-size:13px;box-shadow:0 4px 14px #25304414}
+.org-prompt[hidden]{display:none}
+.org-prompt span{flex:1;min-width:200px}
+.org-prompt button{border:1px solid #c9d4f5;background:#fff;color:#2f50b2;border-radius:7px;padding:6px 11px;font-weight:600}
+.org-prompt .org-yes{background:#3e68e5;border-color:#3e68e5;color:#fff}

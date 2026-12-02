@@ -30,3 +30,30 @@ let mediaRecorder,recordedChunks=[],micStream;const start=$('startRecording'),st
   hit.classList.add('term-flash');
   setTimeout(() => hit.classList.remove('term-flash'), 2500);
 })();
+
+// Hide/show the class + notes columns so the page gets the screen. Choice is remembered.
+(()=>{
+ const shell=document.querySelector('.shell'),btn=document.getElementById('toggleLibrary');
+ if(!shell||!btn)return;
+ const set=open=>{
+  shell.classList.toggle('focus',!open);btn.classList.toggle('on',open);
+  btn.title=open?'Hide notes list':'Show notes list';
+  try{localStorage.setItem('nbLibrary',open?'open':'closed')}catch(e){}
+ };
+ let open=false;try{open=localStorage.getItem('nbLibrary')==='open'}catch(e){}
+ set(open);
+ requestAnimationFrame(()=>shell.classList.add('animate'));
+ btn.onclick=()=>set(shell.classList.contains('focus'));
+})();
+
+// Catch Up has its own box now; tabs only switch Lecture / Define / Files
+(()=>{
+ const panel=document.getElementById('catchPanel');if(!panel)return;
+ window.showCatchTab=t=>{
+  panel.hidden=false;
+  if(t==='catch'){document.getElementById('catchCard').scrollIntoView({block:'nearest'});return}
+  panel.querySelectorAll('.tool-card .panel-body').forEach(p=>p.hidden=p.id!==t+'Tab');
+  panel.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));
+ };
+ panel.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>window.showCatchTab(b.dataset.tab));
+})();
